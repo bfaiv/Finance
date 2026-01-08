@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Faiv Finance - Link Version</title>
+    <style>
+        :root {
+            --bg: #0b132b;
+            --card: #1c2541;
+            --accent: #5bc0be;
+            --text: #ffffff;
+            --income: #2ecc71;
+            --expense: #e74c3c;
+            --wa: #25d366;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 15px;
+            padding-bottom: 80px;
+        }
+
+        .container { max-width: 500px; margin: 0 auto; }
+        
+        .summary-card {
+            background: linear-gradient(135deg, var(--card), #3a506b);
+            padding: 20px;
+            border-radius: 20px;
+            margin-bottom: 20px;
+            border: 1px solid var(--accent);
+            text-align: center;
+        }
+        .summary-card h2 { margin: 5px 0; font-size: 30px; color: var(--accent); }
+        .sub-stats { display: flex; justify-content: space-around; margin-top: 15px; font-size: 11px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px; }
+
+        /* Tombol WA Baru - Berupa Link */
+        #linkWA {
+            display: block;
+            width: 100%;
+            padding: 18px;
+            border-radius: 12px;
+            background: var(--wa);
+            color: white;
+            margin-bottom: 20px;
+            font-weight: bold;
+            text-align: center;
+            text-decoration: none;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+
+        .input-box { background: var(--card); padding: 15px; border-radius: 15px; margin-bottom: 20px; }
+        
+        .type-selector { display: flex; gap: 10px; margin-bottom: 15px; }
+        .type-btn {
+            flex: 1; padding: 15px; border-radius: 10px; border: 2px solid #3a506b;
+            background: var(--card); color: white; font-weight: bold;
+        }
+        .type-btn.active-in { border-color: var(--income); background: rgba(46, 204, 113, 0.1); color: var(--income); }
+        .type-btn.active-out { border-color: var(--expense); background: rgba(231, 76, 60, 0.1); color: var(--expense); }
+
+        .category-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px; }
+        .chip { padding: 10px 14px; background: #1c2541; border: 1px solid #3a506b; border-radius: 20px; font-size: 11px; }
+        .chip.active { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: bold; }
+
+        input {
+            width: 100%; background: #0b132b; border: 1px solid #3a506b; color: white;
+            padding: 15px; border-radius: 10px; margin-bottom: 15px; box-sizing: border-box; font-size: 16px;
+        }
+
+        .btn-save { width: 100%; padding: 18px; border: none; border-radius: 10px; background: var(--accent); color: var(--bg); font-weight: bold; }
+
+        .item { background: var(--card); padding: 12px; border-radius: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .amount.plus { color: var(--income); }
+        .amount.minus { color: var(--expense); }
+        .btn-del { color: #ff5e5e; background: none; border: none; font-size: 18px; padding-left: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="summary-card">
+        <span style="font-size: 11px; opacity: 0.8;">SISA SALDO (PEGANGAN)</span>
+        <h2 id="totalSaldo">Rp 0</h2>
+        <div class="sub-stats">
+            <div>MASUK:<br><span id="statIn" style="color:var(--income)">0</span></div>
+            <div>KELUAR:<br><span id="statOut" style="color:var(--expense)">0</span></div>
+            <div>KE SBY:<br><span id="statSby" style="color:var(--accent)">0</span></div>
+        </div>
+    </div>
+
+    <a href="#" id="linkWA">📱 Kirim Laporan ke Istri</a>
+
+    <div class="input-box">
+        <div class="type-selector">
+            <button id="btnIn" class="type-btn" onclick="setType('masuk')">➕ MASUK</button>
+            <button id="btnOut" class="type-btn active-out" onclick="setType('keluar')">➖ KELUAR</button>
+        </div>
+
+        <div id="catGrid" class="category-grid"></div>
+
+        <input type="text" id="amountDisplay" placeholder="Rp 0" oninput="formatCurrency(this)">
+        <input type="hidden" id="amountReal">
+        <input type="text" id="desc" placeholder="Keterangan (Opsional)">
+        
+        <button class="btn-save" onclick="tambahData()">SIMPAN TRANSAKSI</button>
+    </div>
+
+    <div id="mainList"></div>
+</div>
+
+<script>
+    let currentType = 'keluar';
+    let currentCat = '';
+    const katMasuk = ["Gaji", "Bonus", "Lainnya"];
+    const katKeluar = ["Kirim Istri", "Tiket (LDM)", "Makan", "Bensin", "Listrik", "Lainnya"];
+
+    function setType(t) {
+        currentType = t;
+        document.getElementById('btnIn').className = 'type-btn' + (t === 'masuk' ? ' active-in' : '');
+        document.getElementById('btnOut').className = 'type-btn' + (t === 'keluar' ? ' active-out' : '');
+        renderCats();
+    }
+
+    function renderCats() {
+        const grid = document.getElementById('catGrid');
+        const list = currentType === 'masuk' ? katMasuk : katKeluar;
+        currentCat = list[0];
+        grid.innerHTML = list.map(c => `<div class="chip ${c === currentCat ? 'active' : ''}" onclick="setCat('${c}')">${c}</div>`).join('');
+    }
+
+    function setCat(c) {
+        currentCat = c;
+        document.querySelectorAll('.chip').forEach(chip => chip.className = chip.innerText === c ? 'chip active' : 'chip');
+        updateWALink(); // Update link setiap ganti kategori
+    }
+
+    function formatCurrency(el) {
+        let val = el.value.replace(/\D/g, "");
+        if (!val) { el.value = ""; document.getElementById('amountReal').value = 0; return; }
+        document.getElementById('amountReal').value = val;
+        el.value = "Rp " + new Intl.NumberFormat('id-ID').format(val);
+        updateWALink(); // Update link setiap ngetik angka
+    }
+
+    function tambahData() {
+        const amount = parseInt(document.getElementById('amountReal').value) || 0;
+        const desc = document.getElementById('desc').value || currentCat;
+        if(amount <= 0) return alert("Isi nominal dulu!");
+        const data = { id: Date.now(), desc, cat: currentCat, amount, type: currentType, date: new Date().toLocaleDateString('id-ID', {day:'numeric', month:'short'}) };
+        let db = JSON.parse(localStorage.getItem('faiv_final_hyperlink')) || [];
+        db.unshift(data);
+        localStorage.setItem('faiv_final_hyperlink', JSON.stringify(db));
+        document.getElementById('amountDisplay').value = "";
+        document.getElementById('desc').value = "";
+        muatData();
+    }
+
+    function muatData() {
+        const list = document.getElementById('mainList');
+        const db = JSON.parse(localStorage.getItem('faiv_final_hyperlink')) || [];
+        let totalIn = 0, totalOut = 0, totalSby = 0;
+        list.innerHTML = "";
+        db.forEach((item, index) => {
+            if(item.type === 'masuk') totalIn += item.amount; 
+            else {
+                totalOut += item.amount;
+                if(item.cat === "Kirim Istri") totalSby += item.amount;
+            }
+            list.innerHTML += `<div class="item"><div><small style="font-size:9px; color:var(--accent)">${item.date} | ${item.cat}</small><br><strong>${item.desc}</strong></div><div style="display:flex; align-items:center"><span class="amount ${item.type==='masuk'?'plus':'minus'}">${item.type==='masuk'?'+':'-'} ${new Intl.NumberFormat('id-ID').format(item.amount)}</span><button class="btn-del" onclick="hapus(${index})">&times;</button></div></div>`;
+        });
+        document.getElementById('statIn').innerText = new Intl.NumberFormat('id-ID').format(totalIn);
+        document.getElementById('statOut').innerText = new Intl.NumberFormat('id-ID').format(totalOut);
+        document.getElementById('statSby').innerText = new Intl.NumberFormat('id-ID').format(totalSby);
+        document.getElementById('totalSaldo').innerText = "Rp " + new Intl.NumberFormat('id-ID').format(totalIn - totalOut);
+        updateWALink(); // Update link setiap muat data
+    }
+
+    // FUNGSI UPDATE LINK WA SECARA REALTIME
+    function updateWALink() {
+        const saldo = document.getElementById('totalSaldo').innerText;
+        const masuk = "Rp " + document.getElementById('statIn').innerText;
+        const keluar = "Rp " + document.getElementById('statOut').innerText;
+        const sby = "Rp " + document.getElementById('statSby').innerText;
+        
+        const teks = `*LAPORAN KEUANGAN FAIV (JOMBANG)*\n\n` +
+                     `💰 *Total Masuk:* ${masuk}\n` +
+                     `💸 *Total Keluar:* ${keluar}\n` +
+                     `🏠 *Dikirim ke SBY:* ${sby}\n` +
+                     `✅ *Sisa Pegangan:* ${saldo}\n\n` +
+                     `Semangat terus ya sayang buat kita! ❤️`;
+        
+        // Menggunakan link murni https://wa.me/
+        const finalUrl = "https://wa.me/?text=" + encodeURIComponent(teks);
+        document.getElementById('linkWA').href = finalUrl;
+    }
+
+    function hapus(i) { if(confirm("Hapus?")) { let db=JSON.parse(localStorage.getItem('faiv_final_hyperlink')); db.splice(i,1); localStorage.setItem('faiv_final_hyperlink',JSON.stringify(db)); muatData(); }}
+    
+    setType('keluar');
+    muatData();
+</script>
+</body>
+</html>
